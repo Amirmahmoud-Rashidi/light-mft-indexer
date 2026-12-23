@@ -3,6 +3,14 @@
 Reads the NTFS Master File Table (MFT) directly, WizTree-style, into a SQLite index and exposes fast
 file search / disk-usage tools to AI assistants through an MCP server.
 
+[![MFT Indexer MCP server](https://glama.ai/mcp/servers/Amirmahmoud-Rashidi/light-mft-indexer/badges/score.svg)](https://glama.ai/mcp/servers/Amirmahmoud-Rashidi/light-mft-indexer)
+
+## Glama
+
+Browse the server's tools and quality score on
+[Glama](https://glama.ai/mcp/servers/Amirmahmoud-Rashidi/light-mft-indexer), or [try it online with MCP
+Inspector](https://glama.ai/mcp/inspector).
+
 ## Features
 
 - **MFT-based indexing**: reads `$MFT` in large sequential chunks (follows its data runs, applies NTFS fixups)
