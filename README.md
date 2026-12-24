@@ -11,6 +11,9 @@ Browse the server's tools and quality score on
 [Glama](https://glama.ai/mcp/servers/Amirmahmoud-Rashidi/light-mft-indexer), or [try it online with MCP
 Inspector](https://glama.ai/mcp/inspector).
 
+## MCP Servers
+Browse the server's tools  
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/amirmahmoud-rashidi/light-mft-indexer)
 ## Features
 
 - **MFT-based indexing**: reads `$MFT` in large sequential chunks (follows its data runs, applies NTFS fixups)
