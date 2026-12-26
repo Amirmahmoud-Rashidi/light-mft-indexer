@@ -27,13 +27,28 @@ const PAGE_DESCRIPTION =
   `Page number, 1-based (default 1). Results are never cut off: each page holds ${PAGE_SIZE} entries, and the answer ` +
   `states the total and whether another page exists - call again with page=2, 3, ... to continue.`;
 
-const DRIVE_PROP = { type: 'string', description: 'Drive letter, e.g. "C"' };
+const DRIVE_PROP = {
+  type: 'string',
+  description:
+    'Windows volume letter, e.g. "C". "C:", "C\\" and "C:\\" are also accepted. To index selected folders on this volume, pass their paths in index_drive.only; use index_drive.exclude to skip folders.',
+};
 const FILTER_PROPS = {
   types: { type: 'array', items: { type: 'string' }, description: TYPES_DESCRIPTION },
   includeHidden: { type: 'boolean', default: true, description: HIDDEN_DESCRIPTION },
   includeSystem: { type: 'boolean', default: true, description: SYSTEM_DESCRIPTION },
   page: { type: 'integer', minimum: 1, default: 1, description: PAGE_DESCRIPTION },
 };
+const TEXT_OUTPUT_SCHEMA = {
+  type: 'object' as const,
+  properties: {
+    result: { type: 'string' as const, description: 'Human-readable result text, also returned as text content.' },
+  },
+  required: ['result'],
+  additionalProperties: false,
+};
+const READ_ONLY_ANNOTATIONS = { readOnlyHint: true, destructiveHint: false };
+const INDEX_READ_GUIDANCE =
+  ' Reads the existing local index; run index_drive first for this drive. Searching does not require Administrator rights.';
 const SIZE_DESCRIPTION = 'Size in bytes ("1048576") or with a unit ("500MB", "1.5GB"; units are 1024-based).';
 const DATE_DESCRIPTION =
   'ISO 8601 date/time, e.g. "2025-01-31" or "2025-01-31T12:00:00Z". Dates without a time are UTC; for "before" a bare date means the END of that day.';
@@ -67,23 +82,33 @@ export class MFTMCPServer {
       tools: [
         {
           name: 'index_drive',
-          description: 'Index an NTFS drive by reading its MFT (needs Administrator rights; can take from seconds to a few minutes). Must be run once before any search on that drive. Leave includeHidden/includeSystem at their default (true): hidden and system files are filtered at search time instead.',
+          description:
+            'Build or refresh a local index of a Windows NTFS drive by reading its MFT. Requires Administrator rights and may take seconds to minutes; it does not modify the source drive. Re-running rebuilds the snapshot rather than applying incremental updates. Run once before using search tools. The result reports file/directory counts, indexed size, duration and time. Leave includeHidden/includeSystem at true so those entries remain searchable; filters apply at query time.',
+          annotations: { readOnlyHint: false, destructiveHint: true },
+          outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: {
             type: 'object',
             properties: {
-              driveLetter: { type: 'string', description: 'Drive letter (e.g., "C")' },
+              driveLetter: DRIVE_PROP,
               includeHidden: { type: 'boolean', default: true, description: 'Index hidden files (default true)' },
               includeSystem: { type: 'boolean', default: true, description: 'Index system files such as hiberfil.sys and pagefile.sys (default true)' },
-              batchSize: { type: 'number', default: 1000 },
+              batchSize: {
+                type: 'integer',
+                minimum: 1,
+                default: 1000,
+                description: 'Records to write per database batch while indexing. Larger values reduce transaction overhead but use more memory.',
+              },
               only: {
-                type: 'array', items: { type: 'string' },
+                type: 'array',
+                items: { type: 'string', description: 'A path or a file/directory name pattern.' },
                 description:
                   'Only index these paths (with everything below them) and/or name patterns (e.g. "C:\\Projects", "*.iso"). ' +
                   'Use for a drive too large to fully index, or when only a few locations matter: much smaller and faster to query than a full index. ' +
                   'Cannot be combined with exclude.',
               },
               exclude: {
-                type: 'array', items: { type: 'string' },
+                type: 'array',
+                items: { type: 'string', description: 'A path or a file/directory name pattern.' },
                 description:
                   'Skip these paths (with everything below them) and/or name patterns (e.g. "node_modules", "*.tmp"). Cannot be combined with only.',
               },
@@ -96,7 +121,11 @@ export class MFTMCPServer {
           description:
             'General search. Matches a name substring (case-insensitive; if the text contains \\ or / it is matched against the full path) ' +
             'and/or combines any filters: file types, size range, modification-date range, hidden/system. ' +
-            'Exact name matches come first, then largest first. Never truncated: paged, 50 entries per page.',
+            'Use this for name/path searches or combinations of filters; use search_by_size or search_by_date for a single focused range, or get_largest_files to rank all files. ' +
+            'Returns paths, sizes, attributes and modification times. Exact name matches come first, then largest first. Never truncated: paged, 50 entries per page.' +
+            INDEX_READ_GUIDANCE,
+          annotations: READ_ONLY_ANNOTATIONS,
+          outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: {
             type: 'object',
             properties: {
@@ -114,7 +143,10 @@ export class MFTMCPServer {
         {
           name: 'search_by_size',
           description:
-            'Files within a size range (either bound optional), largest first. Never truncated: paged, 50 entries per page.',
+            'Find files within an optional minimum/maximum size range, largest first. Use search_files instead for a name search or combined filters. ' +
+            'Returns file paths and sizes. Never truncated: paged, 50 entries per page.' + INDEX_READ_GUIDANCE,
+          annotations: READ_ONLY_ANNOTATIONS,
+          outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: {
             type: 'object',
             properties: {
@@ -129,7 +161,10 @@ export class MFTMCPServer {
         {
           name: 'search_by_date',
           description:
-            'Entries modified within a date range (either bound optional), newest first. Never truncated: paged, 50 entries per page.',
+            'Find files and directories modified within an optional date range, newest first. Use search_files instead for a name search or combined filters. ' +
+            'Returns paths, sizes where applicable, attributes and modification times. Never truncated: paged, 50 entries per page.' + INDEX_READ_GUIDANCE,
+          annotations: READ_ONLY_ANNOTATIONS,
+          outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: {
             type: 'object',
             properties: {
@@ -143,7 +178,11 @@ export class MFTMCPServer {
         },
         {
           name: 'get_largest_files',
-          description: 'All files ordered by size, largest first. Paged, 50 entries per page.',
+          description:
+            'List all indexed files by size, largest first; optional type and hidden/system filters apply. Use search_by_size when you need a size range, or search_files for names and combined filters. ' +
+            'Returns file paths and sizes. Paged, 50 entries per page.' + INDEX_READ_GUIDANCE,
+          annotations: READ_ONLY_ANNOTATIONS,
+          outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: {
             type: 'object',
             properties: { driveLetter: DRIVE_PROP, ...FILTER_PROPS },
@@ -154,7 +193,10 @@ export class MFTMCPServer {
           name: 'get_largest_directories',
           description:
             'Directories ordered by recursive size (all files below them), largest first. With includeHidden/includeSystem = false ' +
-            'the sizes also exclude hidden/system files. Paged, 50 entries per page.',
+            'the sizes also exclude hidden/system files. Use this to find which folders consume the most space; results include each path, recursive size and file count. ' +
+            'Paged, 50 entries per page.' + INDEX_READ_GUIDANCE,
+          annotations: READ_ONLY_ANNOTATIONS,
+          outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: {
             type: 'object',
             properties: {
@@ -168,22 +210,30 @@ export class MFTMCPServer {
         },
         {
           name: 'get_disk_usage',
-          description: 'Get disk usage report for a drive',
+          description:
+            'Read-only Windows volume report: returns total, used and free space and the percentage used. Does not require an index; when one exists, also includes indexed file/directory counts and the 10 largest files and directories. ' +
+            'Use get_index_stats for index scope and indexing metadata.',
+          annotations: READ_ONLY_ANNOTATIONS,
+          outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: {
             type: 'object',
             properties: {
-              driveLetter: { type: 'string' },
+              driveLetter: DRIVE_PROP,
             },
             required: ['driveLetter'],
           },
         },
         {
           name: 'get_index_stats',
-          description: 'Get indexing statistics for a drive',
+          description:
+            'Read-only summary of an existing drive index: reports its scope, file and directory counts, indexed size, indexing time and duration. ' +
+            "Requires a completed index; run index_drive first if none exists. Use get_disk_usage for the volume's total/used/free capacity.",
+          annotations: READ_ONLY_ANNOTATIONS,
+          outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: {
             type: 'object',
             properties: {
-              driveLetter: { type: 'string' },
+              driveLetter: DRIVE_PROP,
             },
             required: ['driveLetter'],
           },
@@ -191,11 +241,16 @@ export class MFTMCPServer {
         {
           name: 'list_file_types',
           description: 'Show the preset file-type categories (and the extensions in each) usable in the "types" filter.',
+          annotations: READ_ONLY_ANNOTATIONS,
+          outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: { type: 'object', properties: {} },
         },
         {
           name: 'list_drives',
-          description: 'List all available drives',
+          description:
+            'Read-only Windows drive discovery. Returns each available drive’s letter, type, total capacity and free capacity; no parameters or index are required.',
+          annotations: READ_ONLY_ANNOTATIONS,
+          outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: {
             type: 'object',
             properties: {},
@@ -295,7 +350,7 @@ export class MFTMCPServer {
   }
 
   private text(text: string) {
-    return { content: [{ type: 'text' as const, text }] };
+    return { content: [{ type: 'text' as const, text }], structuredContent: { result: text } };
   }
 
   private formatRecord(r: MFTRecord): string {
@@ -474,14 +529,10 @@ export class MFTMCPServer {
 
   private async handleListDrives() {
     const drives = this.diskReporter.getDrives();
-    
-    return {
-      content: [{
-        type: 'text',
-        text: `Available Drives:\n\n` +
-              drives.map(d => `${d.letter}: - ${d.type} - ${this.formatBytes(d.totalSpace)} total, ${this.formatBytes(d.freeSpace)} free`).join('\n'),
-      }],
-    };
+    return this.text(
+      `Available Drives:\n\n` +
+        drives.map(d => `${d.letter}: - ${d.type} - ${this.formatBytes(d.totalSpace)} total, ${this.formatBytes(d.freeSpace)} free`).join('\n')
+    );
   }
 
   private formatBytes(bytes: bigint): string {

@@ -47,11 +47,21 @@ describe('MCP server', () => {
   });
 
   it('lists the tools (and no longer advertises the fake semantic search)', async () => {
-    const names = (await client.listTools()).tools.map((t) => t.name).sort();
+    const tools = (await client.listTools()).tools;
+    const names = tools.map((t) => t.name).sort();
     expect(names).toEqual([
       'get_disk_usage', 'get_index_stats', 'get_largest_directories', 'get_largest_files',
       'index_drive', 'list_drives', 'list_file_types', 'search_by_date', 'search_by_size', 'search_files',
     ]);
+    for (const tool of tools) {
+      expect(tool.outputSchema).toMatchObject({
+        type: 'object',
+        required: ['result'],
+        properties: { result: { type: 'string' } },
+      });
+      expect(tool.annotations?.destructiveHint).toBe(tool.name === 'index_drive');
+      expect(tool.annotations?.readOnlyHint).toBe(tool.name !== 'index_drive');
+    }
   });
 
   it('exposes the mft://drives resource with bigint sizes serialized as strings', async () => {
@@ -70,6 +80,7 @@ describe('MCP server', () => {
     const r: any = await client.callTool({ name: 'search_files', arguments: { driveLetter: 'c', query: 'a.txt' } });
     expect(r.isError).toBeFalsy();
     expect(text(r)).toContain('C:\\Users\\Docs\\a.txt (100 B)');
+    expect(r.structuredContent).toEqual({ result: text(r) });
   });
 
   it('marks directories in results', async () => {
