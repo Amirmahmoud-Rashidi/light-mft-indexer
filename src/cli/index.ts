@@ -14,7 +14,7 @@ const program = new Command();
 program
   .name('mft-indexer')
   .description('Fast MFT-based file indexer with MCP server - WizTree alternative')
-  .version('1.0.0');
+  .version('1.4.0');
 
 program
   .command('index')

@@ -48,7 +48,7 @@ const TEXT_OUTPUT_SCHEMA = {
 };
 const READ_ONLY_ANNOTATIONS = { readOnlyHint: true, destructiveHint: false };
 const INDEX_READ_GUIDANCE =
-  ' Reads the existing local index; run index_drive first for this drive. Searching does not require Administrator rights.';
+  ' Reads the existing local index; run index_drive first for this drive. Querying the index does not require Administrator rights.';
 const SIZE_DESCRIPTION = 'Size in bytes ("1048576") or with a unit ("500MB", "1.5GB"; units are 1024-based).';
 const DATE_DESCRIPTION =
   'ISO 8601 date/time, e.g. "2025-01-31" or "2025-01-31T12:00:00Z". Dates without a time are UTC; for "before" a bare date means the END of that day.';
@@ -62,7 +62,7 @@ export class MFTMCPServer {
     this.server = new Server(
       {
         name: 'mft-indexer',
-        version: '1.0.0',
+        version: '1.4.0',
       },
       {
         capabilities: {
@@ -83,7 +83,7 @@ export class MFTMCPServer {
         {
           name: 'index_drive',
           description:
-            'Build or refresh a local index of a Windows NTFS drive by reading its MFT. Requires Administrator rights and may take seconds to minutes; it does not modify the source drive. Re-running rebuilds the snapshot rather than applying incremental updates. Run once before using search tools. The result reports file/directory counts, indexed size, duration and time. Leave includeHidden/includeSystem at true so those entries remain searchable; filters apply at query time.',
+            'Build or refresh a local snapshot index of a Windows NTFS drive by reading its MFT. Requires Administrator rights and may take seconds to minutes; it does not modify the source drive. Re-running rebuilds the snapshot rather than applying incremental updates. Run before searching this drive. Optional only or exclude scopes (not both) restrict which entries are stored, but the full MFT is still scanned. The result reports file/directory counts, indexed size, duration and time. Leave includeHidden/includeSystem at true so those entries remain searchable; filters apply at query time.',
           annotations: { readOnlyHint: false, destructiveHint: true },
           outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: {
@@ -211,8 +211,8 @@ export class MFTMCPServer {
         {
           name: 'get_disk_usage',
           description:
-            'Read-only Windows volume report: returns total, used and free space and the percentage used. Does not require an index; when one exists, also includes indexed file/directory counts and the 10 largest files and directories. ' +
-            'Use get_index_stats for index scope and indexing metadata.',
+            'Report total, used and free capacity and percentage used for a known Windows volume; no index is required. When a local index exists, also includes indexed file/directory counts and the 10 largest files and directories, giving a quick combined capacity and index overview. ' +
+            'Use list_drives to discover drive letters, or get_index_stats for index scope and indexing metadata.',
           annotations: READ_ONLY_ANNOTATIONS,
           outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: {
@@ -240,7 +240,8 @@ export class MFTMCPServer {
         },
         {
           name: 'list_file_types',
-          description: 'Show the preset file-type categories (and the extensions in each) usable in the "types" filter.',
+          description:
+            'List the full built-in file-type preset catalog and its extensions accepted by the types search filter. Use it to choose a preset; this catalog is independent of drive contents, and custom extensions (for example, ".psd") can be passed directly even if they are not listed. Takes no arguments.',
           annotations: READ_ONLY_ANNOTATIONS,
           outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: { type: 'object', properties: {} },
@@ -248,7 +249,7 @@ export class MFTMCPServer {
         {
           name: 'list_drives',
           description:
-            'Read-only Windows drive discovery. Returns each available drive’s letter, type, total capacity and free capacity; no parameters or index are required.',
+            "Discover Windows logical drives before choosing one to index or inspect. Returns the letter, type, total and free capacity for every drive Windows reports, whether or not it has an index. If Windows cannot query a drive's space, it is still listed with capacity values of zero. Takes no arguments; use get_disk_usage for one known drive's capacity, or index_drive to build its file index.",
           annotations: READ_ONLY_ANNOTATIONS,
           outputSchema: TEXT_OUTPUT_SCHEMA,
           inputSchema: {

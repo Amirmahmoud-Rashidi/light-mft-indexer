@@ -62,6 +62,11 @@ describe('MCP server', () => {
       expect(tool.annotations?.destructiveHint).toBe(tool.name === 'index_drive');
       expect(tool.annotations?.readOnlyHint).toBe(tool.name !== 'index_drive');
     }
+    const descriptions = Object.fromEntries(tools.map((tool) => [tool.name, tool.description]));
+    expect(descriptions.index_drive).toMatch(/only or exclude scopes.*full MFT is still scanned/i);
+    expect(descriptions.list_drives).toMatch(/whether or not it has an index.*get_disk_usage/i);
+    expect(descriptions.list_file_types).toMatch(/types search filter.*custom extensions/i);
+    expect(descriptions.get_disk_usage).toMatch(/no index is required.*list_drives/i);
   });
 
   it('exposes the mft://drives resource with bigint sizes serialized as strings', async () => {
@@ -141,15 +146,19 @@ describe('MCP server', () => {
     it('shows 50 per page, the total, and how to get the next page', async () => {
       const p1 = (await call('get_largest_files', {})).t;
       expect(p1).toContain('Found 130 files. Showing 1-50 (page 1 of 3).');
+      expect(p1).toMatch(/^1\. /m);
       expect(p1).toContain('More results: call get_largest_files again with page=2 (80 more).');
       expect(p1.split('\n').filter((l) => /^\d+\. /.test(l))).toHaveLength(50);
 
       const p2 = (await call('get_largest_files', { page: 2 })).t;
       expect(p2).toContain('Showing 51-100 (page 2 of 3)');
-      expect(p2).toContain('51. ');
+      expect(p2).toMatch(/^51\. /m);
+      expect(p2).toMatch(/^100\. /m);
 
       const p3 = (await call('get_largest_files', { page: 3 })).t;
       expect(p3).toContain('Showing 101-130 (page 3 of 3)');
+      expect(p3).toMatch(/^101\. /m);
+      expect(p3).toMatch(/^130\. /m);
       expect(p3).toContain('(End of results.)');
       expect(p3).not.toContain('More results');
 
