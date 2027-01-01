@@ -1,5 +1,6 @@
 {
   "name": "mft-indexer",
+  "mcpName": "io.github.Amirmahmoud-Rashidi/mft-indexer",
   "version": "1.4.0",
   "description": "Fast MFT-based file indexer with MCP server - WizTree alternative",
   "main": "dist/index.js",
@@ -23,6 +24,10 @@
   ],
   "author": "",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Amirmahmoud-Rashidi/light-mft-indexer.git"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
     "better-sqlite3": "^13.0.0",
@@ -42,5 +47,10 @@
   },
   "engines": {
     "node": ">=22.12.0"
-  }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE.md"
+  ]
 }

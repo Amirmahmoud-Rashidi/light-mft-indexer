@@ -75,7 +75,21 @@ scope, so it's clear when an index does not cover the whole drive.
 
 ## MCP configuration
 
-Example (`claude_desktop_config.json` or any MCP client):
+Published on npm as [`mft-indexer`](https://www.npmjs.com/package/mft-indexer) and in the MCP Registry as
+`io.github.Amirmahmoud-Rashidi/mft-indexer`. Example (`claude_desktop_config.json` or any MCP client):
+
+```json
+{
+  "mcpServers": {
+    "mft-indexer": {
+      "command": "npx",
+      "args": ["-y", "mft-indexer", "mcp"]
+    }
+  }
+}
+```
+
+Or run from a local build:
 
 ```json
 {
