@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Amirmahmoud-Rashidi/mft-indexer",
-  "description": "Light MCP server to index/search files and folders or list them by size/date (NTFS MFT).",
+  "description": "MCP server to index/search files and folders or list them by size/date (NTFS MFT).",
   "repository": {
-    "url": "https://github.com/Amirmahmoud-Rashidi/light-mft-indexer",
+    "url": "https://github.com/Amirmahmoud-Rashidi/mft-indexer",
     "source": "github"
   },
   "version": "1.4.0",

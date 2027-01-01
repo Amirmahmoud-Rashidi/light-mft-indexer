@@ -26,7 +26,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Amirmahmoud-Rashidi/light-mft-indexer.git"
+    "url": "git+https://github.com/Amirmahmoud-Rashidi/mft-indexer.git"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
